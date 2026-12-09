@@ -134,6 +134,24 @@ node lib\proxy.mjs --selftest    # real initialize + tools/list against COROS
 | `token refresh failed (HTTP 400)` | refresh token rotated/revoked — log in again |
 | `timed out waiting for the token lock` | delete `token.json.lock` after confirming no other COROS process runs |
 | Tools disappear after a DSH upgrade | 1.0.2+ is no longer gated by the version check; if it still happens, search the DSH log for `[coros-mcp]` (likely an MCP-client API change) and install the plugin build for that DSH version |
+| `invalid_grant: "Duplicate grant rejected"` and every `mcp__coros__*` tool vanishes | the **official** `coros-gateway-cli.mjs` refreshed the same `refresh_token` concurrently — log in again, then run `node scripts/patch-official-cli.mjs` so the CLI shares `<token.json>.lock` |
+
+### Running the official CLI alongside the bridge
+
+The official COROS MCP package ships its own `coros-gateway-cli.mjs` (under `~/.coros-mcp/`) with **no cross-process lock**. COROS rotates the `refresh_token` on every refresh, so if that CLI refreshes while the bridge refreshes with the same token, the server answers `invalid_grant: "Duplicate grant rejected"` and invalidates the whole credential chain — every tool disappears until you complete a new browser login.
+
+This bridge already serialises its own refreshes through `<token.json>.lock` (see `lib/config.mjs`). To make the official CLI use the same lock file and the same protocol:
+
+```bash
+node scripts/patch-official-cli.mjs            # patch the default ~/.coros-mcp location
+node scripts/patch-official-cli.mjs --check    # status only (exit 2 when unpatched)
+node scripts/patch-official-cli.mjs --revert   # restore the newest backup
+node scripts/patch-official-cli.mjs <path>     # explicit CLI path
+```
+
+The patch is idempotent, keeps a timestamped backup next to the target, and rolls back automatically when `node --check` fails. **Re-run it after reinstalling or upgrading the official package** — an upgrade replaces the file.
+
+Even with the patch, prefer not to run `list-tools` / `call-tool` while the bridge is live: the bridge should be the only process that refreshes tokens.
 
 ## Privacy
 

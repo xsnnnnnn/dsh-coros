@@ -161,6 +161,24 @@ node lib\proxy.mjs --selftest    # 真实连一次官方端点，列出工具
 | `timed out waiting for the token lock` | 删掉 `token.json.lock`（确认没有其它 COROS 进程在跑） |
 | 只有部分工具 schema 报错 | 本包已把 `$defs`/`$ref` 内联；仍报错请附 `--selftest` 输出反馈 |
 | DSH 升级后工具消失 | 1.0.2+ 已不会再被版本闸门拦截；若仍消失，在 DSH 日志里搜 `[coros-mcp]`（可能是 MCP 客户端 API 变更），重新安装适配新版的插件即可 |
+| 报 `invalid_grant: "Duplicate grant rejected"`，所有 `mcp__coros__*` 工具消失 | **官方** `coros-gateway-cli.mjs` 与 bridge 并发刷新了同一个 `refresh_token` —— 重新登录后，再跑 `node scripts/patch-official-cli.mjs`，让官方 CLI 共用 `<token.json>.lock` |
+
+### 官方 CLI 与 bridge 并行运行
+
+官方的 COROS MCP 包自带一个 `coros-gateway-cli.mjs`（在 `~/.coros-mcp/` 下），它**没有跨进程锁**。COROS 每次刷新都会轮换 `refresh_token`，所以当这个 CLI 和 bridge 同时拿同一个 token 去刷新时，服务端会返回 `invalid_grant: "Duplicate grant rejected"`，把整条凭证链作废 —— 所有工具消失，必须重新走一遍浏览器登录才能恢复。
+
+本插件的 bridge 自身已经用 `<token.json>.lock` 串行化了刷新（见 `lib/config.mjs`）。如果要让官方 CLI 也用同一把锁、同一套协议：
+
+```bash
+node scripts/patch-official-cli.mjs            # 默认修补 ~/.coros-mcp 下的官方 CLI
+node scripts/patch-official-cli.mjs --check    # 只查状态（未打补丁时退出码 2）
+node scripts/patch-official-cli.mjs --revert   # 还原最近的备份
+node scripts/patch-official-cli.mjs <路径>     # 指定 CLI 路径
+```
+
+补丁是幂等的，会在目标旁边留带日期的备份，并且 `node --check` 不通过时自动回滚。**重装或升级官方包之后要重跑一次** —— 升级会覆盖这个文件。
+
+即使打了补丁，也尽量别在 bridge 在线时手动跑 `list-tools` / `call-tool`：刷新令牌这件事应该只交给 bridge 一个进程。
 
 ## 隐私与安全
 

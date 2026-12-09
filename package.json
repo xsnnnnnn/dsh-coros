@@ -1,6 +1,6 @@
 {
   "name": "dsh-coros-mcp",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Bridge the official COROS (高驰) MCP server into DeepSeek Harness: a self-contained stdio-to-HTTP bridge with on-device OAuth login; tokens never leave this machine.",
   "icon": "assets/icon.png",
   "keywords": [
@@ -26,6 +26,7 @@
   },
   "files": [
     "lib",
+    "scripts",
     "assets/icon.png",
     "cordis.patch.yml",
     "dsh.plugin.json",
@@ -50,6 +51,7 @@
     "prepack": "node scripts/prepack-check.mjs",
     "status": "node lib/proxy.mjs --status",
     "selftest": "node lib/proxy.mjs --selftest",
+    "patch-official-cli": "node scripts/patch-official-cli.mjs",
     "pack": "npm pack"
   },
   "dsh": {
